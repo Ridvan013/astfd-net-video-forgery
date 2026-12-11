@@ -25,3 +25,8 @@ backups/
 !/detection_results/final_test/**/astfd_heatmap.png
 !/detection_results/final_test/**/astfd_predicted.png
 !/detection_results/final_test/**/astfd_overlay.png
+
+/cache/
+/cache_syn/
+/runs/
+/synthetic/
