@@ -2,8 +2,8 @@
 
 Each output is an H.264 MP4 that plays in real time (sampled frames are written
 at fps/stride). Panels:
-  1 Manipulated input      2 Ground truth (green)
-  3 ASTFD V5 detection     4 ASTFD-Net detection (red) with its heatmap inset
+  1 Original (reference)   2 Manipulated input        3 Ground truth (green)
+  4 ASTFD V5 detection     5 ASTFD-Net detection      6 ASTFD-Net probability map
 
 Usage:  python -m deep.make_video --name cv_both --video 24 20
         python -m deep.make_video --name cv_both            (all predicted videos)
@@ -34,7 +34,7 @@ def tint(image, mask, colour, alpha=0.55):
 
 def label(image, text, sub=''):
     out = cv2.copyMakeBorder(image, 44, 0, 0, 0, cv2.BORDER_CONSTANT, value=(24, 24, 24))
-    cv2.putText(out, text, (10, 29), FONT, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.putText(out, text, (10, 29), FONT, 0.62, (255, 255, 255), 2, cv2.LINE_AA)
     if sub:
         (tw, _), _ = cv2.getTextSize(sub, FONT, 0.6, 2)
         cv2.putText(out, sub, (out.shape[1] - tw - 10, 29), FONT, 0.6, (120, 220, 255), 2, cv2.LINE_AA)
@@ -62,20 +62,27 @@ def render(video, source, pred_dir, out_path, threshold_net=0.5, threshold_v5=0.
         prob = cv2.imread(str(pred_dir / video / source / f'{idx:05d}.png'), cv2.IMREAD_GRAYSCALE)
         net_mask = binary(prob.astype(np.float32) / 255, threshold_net) > 0
         v5_mask = binary(v5.astype(np.float32) / 255, threshold_v5, True) > 0
-        heat = cv2.applyColorMap(prob, cv2.COLORMAP_JET)
-        net_panel = tint(rgb, net_mask, (0, 0, 255))
-        inset = cv2.resize(heat, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
-        net_panel[-inset.shape[0] - 6:-6, -inset.shape[1] - 6:-6] = inset
+        heat = cv2.addWeighted(rgb, 0.35, cv2.applyColorMap(prob, cv2.COLORMAP_JET), 0.65, 0)
+        # The authentic frame is shown for the viewer only; the detector never receives it.
+        original_path = CACHE / video / 'original' / f'{idx:05d}.npz'
+        if source == 'manipulated' and original_path.is_file():
+            with np.load(original_path) as z:
+                original = z['rgb']
+        else:
+            original = rgb
         panels = [
-            label(rgb, 'Input' if source == 'manipulated' else 'Input (authentic)', f't = {idx / meta["fps"]:.1f} s'),
-            label(tint(rgb, truth, (0, 220, 0)), 'Ground truth'),
+            label(original, 'Original (reference, not given to detector)'),
+            label(rgb, 'Detector input: manipulated' if source == 'manipulated' else 'Detector input: authentic',
+                  f't = {idx / meta["fps"]:.1f} s'),
+            label(tint(rgb, truth, (0, 220, 0)), 'Ground truth (what was changed)'),
             label(tint(rgb, v5_mask, (0, 165, 255)), 'ASTFD V5 (classical)', f1_text(v5_mask, truth)),
-            label(net_panel, 'ASTFD-Net (ours, deep)', f1_text(net_mask, truth)),
+            label(tint(rgb, net_mask, (0, 0, 255)), 'ASTFD-Net (ours, deep)', f1_text(net_mask, truth)),
+            label(heat, 'ASTFD-Net forgery probability'),
         ]
         if portrait:
             canvas = np.hstack(panels)
         else:
-            canvas = np.vstack([np.hstack(panels[:2]), np.hstack(panels[2:])])
+            canvas = np.vstack([np.hstack(panels[:3]), np.hstack(panels[3:])])
         canvas = canvas[:canvas.shape[0] // 2 * 2, :canvas.shape[1] // 2 * 2]
         if writer is None:
             writer = cv2.VideoWriter(str(tmp), cv2.VideoWriter_fourcc(*'mp4v'), fps, canvas.shape[1::-1])
