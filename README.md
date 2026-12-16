@@ -115,7 +115,7 @@ Derin model, adli haritaları bu klasördeki kodla çıkarır. Klasik ASTFD V5 d
 | [detection_results/](detection_results/) | Klasik yöntemin deney çıktıları: `final_test/` test sonuçları, `final_calibration/` seçilen eşikler, `final_ablation/` bileşen çıkarma deneyi, `figures/` grafikler; `v3_*`, `v4_*`, `v5_*` geliştirme sürümleri |
 | [scripts/](scripts/) | `pipeline.py` veri setini üreten betik · `verify.py` veri seti koşul kontrolü · `make_comparisons.py` karşılaştırma görselleri · `analyze_final_results.py` klasik sonuç grafikleri · `generate_qualitative.py` nitel örnekler |
 | [tests/](tests/) | Otomatik testler: `python -m unittest discover -s tests -v` |
-| [docs/](docs/) | `METHOD_TR.md` yöntem açıklaması · `ASTFD_V3/V4/V5_TR.md` sürüm notları · `TEST_REPORT_TR.md` test raporu · `rapor/` klasik V5 raporu (PDF) · `calistirma-rehberi/` klasik V5 çalıştırma rehberi (PDF) |
+| [docs/](docs/) | `METHOD_TR.md` yöntem açıklaması · `ASTFD_V3/V4/V5_TR.md` sürüm notları · `TEST_REPORT_TR.md` test raporu · `rapor/` klasik V5 raporu (PDF) · `sunum/` klasik V5 sunumu (`ASTFD_V5_Final_Sunum.pptx`) ve raporu · `calistirma-rehberi/` klasik V5 çalıştırma rehberi (PDF) |
 
 ### 6. Repoda olmayanlar
 
