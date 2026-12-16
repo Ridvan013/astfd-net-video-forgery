@@ -8,7 +8,7 @@ Görev: bir videoda değiştirilmiş yazı veya tabelayı, orijinal video elimiz
 
 Eski yöntem ASTFD V5, kareden beş çeşit "adli kanıt haritası" çıkarıp bunları elle yazılmış ağırlıklarla birleştiriyordu. 15 test videosunda F1 %12,2 idi.
 
-Yeni yöntem ASTFD-Net aynı kanıt haritalarını kullanıyor ama nasıl birleştirileceğini bir sinir ağı öğreniyor. Ağın iki girişi var: videonun RGB karesi ve beş kanıt haritası. Aynı 15 test videosunda F1 %55,9, yanlış alarm oranı %0,80'den %0,32'ye düştü.
+Yeni yöntem ASTFD-Net aynı kanıt haritalarını kullanıyor ama nasıl birleştirileceğini bir sinir ağı öğreniyor. Ağın iki girişi var: videonun RGB karesi ve beş kanıt haritası. Aynı 15 test videosunda F1 %55,9, yanlış alarm oranı %0,80'den %0,32'ye düştü. Video düzeyinde ("bu video sahte mi?") doğruluk %48'den %80'e çıktı: 50 klibin 40'ı doğru.
 
 ## 2. Ezberlemen gereken sayılar
 
@@ -20,6 +20,7 @@ Yeni yöntem ASTFD-Net aynı kanıt haritalarını kullanıyor ama nasıl birle�
 | Recall | %12,6 | %53,3 |
 | IoU | %6,5 | %38,8 |
 | Yanlış pozitif oranı (FPR) | %0,80 | %0,32 |
+| **Video düzeyinde doğruluk (50 klip, "video sahte mi?")** | %48 | **%80** (50 klibin 40'ı) |
 | Video düzeyinde AUC | %59,4 | %84,6 |
 
 - 25 videonun tamamında: micro F1 %66,4, macro F1 %52,6.
