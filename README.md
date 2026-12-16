@@ -45,12 +45,85 @@ Piksel doğruluğu (pixel accuracy) ana ölçü olarak kullanılmaz: sahte pikse
 | 3. ASTFD-Net | RGB kodlayıcı (ResNet-34) + forensic kodlayıcı; gated fusion her ölçekte birleştirir; U-Net çözücü olasılık haritası üretir (`deep/model.py`). |
 | 4. Karar | Olasılık 0.5 eşiğinde maskeye döner; karelerdeki işaretli alan oranının 90. yüzdeliği video düzeyi kararı verir. |
 
-## Belgeler
+## Repo rehberi: neye, nereden bakılır
 
-- **Rapor (PDF):** [report/main.pdf](report/main.pdf) · LaTeX kaynağı: [report/main.tex](report/main.tex)
-- **Sunum:** [report/ASTFD-Net_Sunum.pptx](report/ASTFD-Net_Sunum.pptx)
-- **Savunma notları:** [report/SAVUNMA_NOTLARI.md](report/SAVUNMA_NOTLARI.md)
-- **Tüm sayılar:** [report/numbers.json](report/numbers.json) · Figürler: [report/figures/](report/figures/)
+Aşağıdaki yollar, amacına göre nereden başlaman gerektiğini gösterir. İlk iki bölüm için kurulum gerekmez; her şey GitHub'da tıklayarak açılır.
+
+### 1. Sadece sonuçları görmek (kurulum yok)
+
+| Ne | Nerede | İçinde ne var |
+|---|---|---|
+| Özet tablo | Bu sayfa, [Sonuçlar](#sonuçlar) | Klasik yöntem ile ASTFD-Net'in tüm ölçülerde karşılaştırması |
+| Tam rapor | [report/main.pdf](report/main.pdf) | Problem, veri, model mimarisi, deney protokolü, ana sonuçlar, ablation, video düzeyi tespit, nitel örnekler, sınırlamalar |
+| Sunum | [report/ASTFD-Net_Sunum.pptx](report/ASTFD-Net_Sunum.pptx) | Türkçe sunum (GitHub'da "View raw" ile indirilir) |
+| Savunma notları | [report/SAVUNMA_NOTLARI.md](report/SAVUNMA_NOTLARI.md) | 1 dakikalık özet, ezberlenecek sayılar, terimlerin sade anlatımı, beklenen sorular ve cevapları, kısıtlar |
+| Grafikler | [report/figures/](report/figures/) | `f1_comparison.png` tüm yöntemlerin F1'i · `per_video_f1.png` video başına F1 · `ablation.png` varyant karşılaştırması · `training_loss.png` eğitim kaybı · `qualitative_*.jpg` örnek kareler |
+| Ham sayılar | [report/numbers.json](report/numbers.json) | Rapordaki her sayının makinece okunur hali (piksel ve video düzeyi) |
+
+`qualitative_*.jpg` görsellerinin her birinde sırasıyla: orijinal kare (sadece okuyucu için), modele giren sahte kare, doğru maske, klasik ASTFD V5 maskesi, ASTFD-Net maskesi ve ASTFD-Net olasılık haritası. Sayı, video kimliğidir (ör. `qualitative_19.jpg` = video 19).
+
+### 2. Veri setini incelemek
+
+| Ne | Nerede |
+|---|---|
+| Orijinal videolar (25) | [originals/](originals/) |
+| Sahte (manipüle) videolar (25) | [manipulated/](manipulated/) |
+| Doğru maskeler (25, beyaz = sahte piksel) | [masks/](masks/) |
+| Her video için önce / sonra / maske karşılaştırması | [comparisons/dataset_boards/](comparisons/dataset_boards/) (`<video>.png`) |
+| Eğitim / doğrulama / test ayrımı | [docs/splits.json](docs/splits.json) |
+| Veri seti koşul kontrolü (çözünürlük, süre, aktif manipülasyon) | [detection_results/dataset_check.csv](detection_results/dataset_check.csv) |
+
+Videolar Git LFS ile saklanır: GitHub'da dosyayı açıp **Download** ile tek tek indirilebilir, ya da aşağıdaki kurulumdaki `git lfs pull` hepsini indirir.
+
+### 3. Derin öğrenme kodu: `deep/`
+
+Dosyalar çalıştırma sırasıyla:
+
+| Sıra | Dosya | Ne yapar |
+|---:|---|---|
+| 1 | [deep/cache.py](deep/cache.py) | Her örneklenen kare için RGB, 5 adli harita ve maskeyi hesaplayıp diske yazar (CPU, en uzun adım) |
+| 2 | [deep/pack.py](deep/pack.py) | Önbelleği video başına tek bir diziye paketler, eğitimde disk okumasını hızlandırır |
+| 3 | [deep/synth.py](deep/synth.py) | İsteğe bağlı: eğitim videolarından sentetik sahte yazı klipleri üretir (veri artırma) |
+| 4 | [deep/model.py](deep/model.py) | **Modelin kendisi:** ResNet-34 RGB kodlayıcı, forensic kodlayıcı, her ölçekte kapılı birleşim, U-Net çözücü |
+| 5 | [deep/data.py](deep/data.py) | Video düzeyinde fold'lar, eğitim kırpıntılarının örneklenmesi, veri yükleme |
+| 6 | [deep/train.py](deep/train.py) | Eğitim döngüsü (GPU, karışık hassasiyet); bitince test videoları için olasılık haritaları yazar |
+| 7 | [deep/ensemble.py](deep/ensemble.py) | Birden çok modelin olasılık haritalarının ortalamasını alır (final ASTFD-Net = 4 varyant) |
+| 8 | [deep/evaluate.py](deep/evaluate.py) | Piksel düzeyi metrikler: precision, recall, F1, IoU, FPR (micro ve macro) |
+| 9 | [deep/video_level.py](deep/video_level.py) | Video düzeyi karar: "bu klip sahte mi?" — doğruluk ve ROC-AUC |
+| 10 | [deep/make_video.py](deep/make_video.py) | Girdi, doğru maske, ASTFD V5 ve ASTFD-Net'i yan yana gösteren sonuç videoları üretir |
+| 11 | [deep/report_figures.py](deep/report_figures.py) | Rapor ve sunumdaki grafikleri ve `report/numbers.json` dosyasını üretir |
+| – | [report/make_slides.py](report/make_slides.py) | Sunum dosyasını (`.pptx`) figürlerden ve sonuç videolarından oluşturur |
+
+### 4. Adli özellikler ve klasik yöntem: `detection/`
+
+Derin model, adli haritaları bu klasördeki kodla çıkarır. Klasik ASTFD V5 de buradadır.
+
+| Dosya | Ne yapar |
+|---|---|
+| [detection/features.py](detection/features.py) | Kör kare özellikleri: ELA, hareket hizalama, zamansal fark (STC), lokal SSIM, gürültü tutarsızlığı |
+| [detection/quiet.py](detection/quiet.py) | Temporal quietness: ekrana sabitlenmiş, çevresine göre anormal derecede durağan bölgeleri bulur |
+| [detection/proposed.py](detection/proposed.py) | Klasik ASTFD V5: kanıtları elle yazılmış kurallarla birleştirir (`proposed_v2/v3/v4.py` geliştirme geçmişi) |
+| [detection/engine.py](detection/engine.py) | Kare kare çalışan tespit motoru; yalnızca kare ve zaman adımı alır |
+| [detection/run_detection.py](detection/run_detection.py) | Klasik yöntemin komut satırı aracı: `inspect`, `detect`, `evaluate`, `calibrate`, `ablate` |
+| [detection/evaluate.py](detection/evaluate.py) | Piksel düzeyi TP/FP/FN/TN sayımı ve metrikler (derin model de bunu kullanır) |
+| [detection/utils.py](detection/utils.py) | Proje yolları, video bulma ve okuma |
+
+### 5. Diğer klasörler
+
+| Klasör | İçinde ne var |
+|---|---|
+| [detection_results/](detection_results/) | Klasik yöntemin deney çıktıları: `final_test/` test sonuçları, `final_calibration/` seçilen eşikler, `final_ablation/` bileşen çıkarma deneyi, `figures/` grafikler; `v3_*`, `v4_*`, `v5_*` geliştirme sürümleri |
+| [scripts/](scripts/) | `pipeline.py` veri setini üreten betik · `verify.py` veri seti koşul kontrolü · `make_comparisons.py` karşılaştırma görselleri · `analyze_final_results.py` klasik sonuç grafikleri · `generate_qualitative.py` nitel örnekler |
+| [tests/](tests/) | Otomatik testler: `python -m unittest discover -s tests -v` |
+| [docs/](docs/) | `METHOD_TR.md` yöntem açıklaması · `ASTFD_V3/V4/V5_TR.md` sürüm notları · `TEST_REPORT_TR.md` test raporu · `rapor/` klasik V5 raporu (PDF) · `calistirma-rehberi/` klasik V5 çalıştırma rehberi (PDF) |
+
+### 6. Repoda olmayanlar
+
+Boyut nedeniyle şunlar GitHub'a yüklenmemiştir; hepsi aşağıdaki [Derin modeli çalıştırma](#derin-modeli-çalıştırma) komutlarıyla yeniden üretilir:
+
+- `runs/`: eğitilmiş model ağırlıkları (`model.pt`) ve test videoları için olasılık haritaları
+- `cache/`, `cache_syn/`: adli harita önbelleği ve sentetik klipler
+- Sonuç videoları (`deep/make_video.py` çıktısı)
 
 ## Veri seti
 
