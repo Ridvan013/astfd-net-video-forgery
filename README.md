@@ -1,8 +1,56 @@
-# ASTFD V5 — Video Forgery Detection
+# ASTFD-Net — Derin Öğrenme ile Video Yazı Sahteciliği Tespiti
 
 Dijital Görüntü İşleme · Proje 2
 
-**Adaptive Spatio-Temporal Text Forgery Detection (ASTFD)**, video içerisindeki tabela, reklam panosu ve yazı manipülasyonlarını piksel düzeyinde lokalize etmeyi amaçlayan, CPU üzerinde çalışan deneysel bir görüntü adli analizi yöntemidir. Hazır bir eğitilmiş model kullanmaz. Tek video üzerinden anomali haritası ve ikili tahmin maskesi üretir; orijinal video ve ground-truth maskesi yalnızca deneysel değerlendirmede kullanılır.
+**ASTFD-Net**, videolardaki tabela, reklam panosu ve yazı manipülasyonlarını piksel düzeyinde lokalize eden ve videonun sahte olup olmadığına karar veren çift akışlı bir derin öğrenme modelidir. ImageNet ile ön-eğitilmiş bir ResNet-34 RGB kareyi, ikinci bir kodlayıcı ise beş adli (forensic) haritayı işler; öğrenilen bir kapı (gated fusion) iki akışı U-Net kod çözücünün her ölçeğinde birleştirir.
+
+## Sonuçlar
+
+15 test videosu (orijinal + manipüle akış birlikte). Hiçbir test sahnesi eğitimde görülmemiştir; karar eşiği sabit 0.5'tir.
+
+| Ölçü | Klasik ASTFD V5 | **ASTFD-Net (derin)** |
+|---|---:|---:|
+| Piksel F1 (micro) % | 12.19 | **55.93** |
+| Piksel F1 (macro) % | 18.89 | **44.92** |
+| Precision (micro) % | 11.82 | **58.82** |
+| Recall (micro) % | 12.58 | **53.32** |
+| IoU (micro) % | 6.49 | **38.82** |
+| Yanlış alarm oranı (FPR) % | 0.80 | **0.32** |
+| Video düzeyi doğruluk % (50 klip) | 48.0 | **80.0** |
+| Video düzeyi ROC-AUC % (50 klip) | 59.4 | **84.6** |
+
+Tüm 25 videoda ASTFD-Net piksel F1: micro %66.38, macro %52.56.
+
+Piksel doğruluğu (pixel accuracy) ana ölçü olarak kullanılmaz: sahte piksellerin oranı %1'in altında olduğu için hiçbir şey işaretlemeyen bir model bile %99'un üzerinde doğruluk alır.
+
+### Ablation (15 test videosu)
+
+| Varyant | Micro F1 % | Macro F1 % | FPR % |
+|---|---:|---:|---:|
+| Sadece RGB akışı | 51.52 | 42.15 | 0.20 |
+| Sadece forensic akışı | 57.80 | 30.99 | 0.38 |
+| Gated fusion (iki akış) | 45.58 | 43.29 | 0.42 |
+| Gated fusion + sentetik veri | 51.16 | 46.60 | 0.88 |
+| **Dördünün ortalaması (ASTFD-Net)** | **55.93** | **44.92** | **0.32** |
+| Gated fusion, orijinal split (10 eğitim videosu) | 57.38 | 37.25 | 0.14 |
+
+![F1 karşılaştırması](report/figures/f1_comparison.png)
+
+## Sistem blokları
+
+| Blok | Ne işe yarar |
+|---|---|
+| 1. Kare örnekleme | Her 5. kareyi alır, uzun kenarı 720 piksele indirir. |
+| 2. Adli izler | 5 harita çıkarır: ELA, zamansal fark (STC), SSIM, gürültü tutarsızlığı, temporal quietness (`detection/`). |
+| 3. ASTFD-Net | RGB kodlayıcı (ResNet-34) + forensic kodlayıcı; gated fusion her ölçekte birleştirir; U-Net çözücü olasılık haritası üretir (`deep/model.py`). |
+| 4. Karar | Olasılık 0.5 eşiğinde maskeye döner; karelerdeki işaretli alan oranının 90. yüzdeliği video düzeyi kararı verir. |
+
+## Belgeler
+
+- **Rapor (PDF):** [report/main.pdf](report/main.pdf) · LaTeX kaynağı: [report/main.tex](report/main.tex)
+- **Sunum:** [report/ASTFD-Net_Sunum.pptx](report/ASTFD-Net_Sunum.pptx)
+- **Savunma notları:** [report/SAVUNMA_NOTLARI.md](report/SAVUNMA_NOTLARI.md)
+- **Tüm sayılar:** [report/numbers.json](report/numbers.json) · Figürler: [report/figures/](report/figures/)
 
 ## Veri seti
 
@@ -16,7 +64,76 @@ Dijital Görüntü İşleme · Proje 2
 
 Gruplar `docs/splits.json` dosyasında tanımlıdır. Kimlikler ayrıdır; kaynak görüntülerin bağımsızlığı ve önceki geliştirme sırasında kullanılıp kullanılmadığı ayrıca doğrulanmalıdır. Kaynak video kullanım ve yeniden dağıtım izinleri kontrol edilmelidir.
 
-## Yöntem
+## Kurulum (Windows / PowerShell)
+
+Python 3.10, Git ve Git LFS kurulu olmalıdır. Videolar Git LFS ile repoda bulunur. GPU (CUDA) eğitim için önerilir.
+
+```powershell
+git lfs install
+git clone https://github.com/Ridvan013/astfd-net-video-forgery.git
+cd astfd-net-video-forgery
+git lfs pull
+py -3.10 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
+```
+
+## Derin modeli çalıştırma
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+& $python -m deep.cache --workers 8          # adli haritaları her örneklenen kare için hesaplar (CPU)
+& $python -m deep.pack                       # önbelleği hızlı eğitim için tek diziye paketler
+& $python -m deep.synth --variants 2 --workers 6 # (isteğe bağlı) sentetik sahte klipler üretir
+& $python -m deep.train --protocol cv --fold 0 --name cv_both   # gated fusion; fold 0..4 için tekrarlanır (GPU)
+& $python -m deep.train --protocol cv --fold 0 --mode rgb --name cv_rgb
+& $python -m deep.train --protocol cv --fold 0 --mode forensic --name cv_for
+& $python -m deep.train --protocol cv --fold 0 --synthetic cache_syn --name cv_syn
+& $python -m deep.train --protocol official --name official_both # 10 eğitim / 15 test split'i
+& $python -m deep.ensemble --runs cv_both cv_syn cv_rgb cv_for --name cv_ens4 # varyantların ortalaması
+& $python -m deep.evaluate --name cv_ens4    # piksel düzeyi metrikler
+& $python -m deep.video_level --name cv_ens4 # video düzeyi doğruluk / ROC-AUC
+& $python -m deep.make_video --name cv_ens4 # sonuç videoları
+```
+
+Protokol: 25 video, video düzeyinde 5 katlı çapraz doğrulama; her video, onu (orijinal ve manipüle hali ve ondan türetilmiş sentetik klipler dahil) hiç görmemiş bir modelle tahmin edilir. Eğitim adımı, öğrenme hızı ve augmentasyon ilk değerlendirmeden önce sabitlenmiştir.
+
+## Proje yapısı
+
+```text
+astfd-net-video-forgery/
+  originals/           Orijinal videolar (LFS)
+  manipulated/         Manipüle videolar (LFS)
+  masks/               Ground-truth maskeler (LFS)
+  comparisons/         Dataset karşılaştırmaları
+  deep/                ASTFD-Net: önbellek, model, eğitim, değerlendirme
+  detection/           Adli özellik çıkarımı ve klasik ASTFD V5
+  report/              Rapor (PDF + LaTeX), sunum, savunma notları, figürler
+  scripts/             Dataset üretimi ve analiz araçları
+  tests/               19 otomatik test
+  docs/                Teknik belgeler ve splits.json
+  detection_results/   Seçili deney çıktıları ve grafikler
+  requirements.txt
+  README.md
+```
+
+`detection/proposed.py` final V5 implementasyonudur; önceki sürümler geliştirme geçmişidir. `scripts/pipeline.py` eski dataset üretim iş akışına aittir; mevcut videoları yeniden üretmek için çalıştırılması gerekmez. Tüm eski deneylerin büyük görsel çıktıları repository'de bulunmayabilir.
+
+## Sınırlamalar
+
+- 25 video küçük bir veri setidir; tek bir video ortalamayı birkaç puan oynatabilir. Her varyant bir kez eğitilmiştir.
+- 25 videonun 7'sinde F1 %7'nin altında kalır; görsel olarak kusursuz değiştirmeler (ör. video 5) kaçırılabilir.
+- Video düzeyinde %80 doğruluk otomatik karar için yeterli değildir: temiz tabelalı orijinal klipler bazen işaretlenir.
+- Eğitilmiş model ağırlıkları (`runs/`) boyut nedeniyle repoda yoktur; yukarıdaki komutlarla yeniden üretilir.
+
+## Klasik temel yöntem: ASTFD V5 (karşılaştırma için)
+
+ASTFD-Net'in kullandığı adli haritalar bu klasik yöntemden gelir. Ayrıntılar aşağıda.
+
+<details>
+<summary>ASTFD V5 yöntemi, çalıştırma komutları ve sonuçları</summary>
+
+### Yöntem
 
 ASTFD V5; JPEG yeniden sıkıştırma hatası (ELA), Haar wavelet, hareket dengeleme, temporal residual, lokal SSIM ve noise inconsistency bulgularını kullanır. ELA tabanlı ana skoru bağlamsal karşılaştırma, güvenilirlik ağırlıkları, text prior, region completion, adaptive peak ve temporal persistence ile destekler.
 
@@ -34,30 +151,8 @@ ASTFD V5; JPEG yeniden sıkıştırma hatası (ELA), Haar wavelet, hareket denge
 
 Baseline yöntemleri literatürden uyarlanmıştır; makalelerin birebir reprodüksiyonu değildir.
 
-## Kurulum (Windows / PowerShell)
 
-Python 3.10, Git ve Git LFS kurulu olmalıdır. Private repository ise erişim izni gerekir. GitHub ZIP indirmesi yerine Git LFS ile clone önerilir.
-
-```powershell
-git lfs install
-git clone https://github.com/kngumus/digital-img-phase2.git
-cd digital-img-phase2
-git lfs pull
-py -3.10 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Tüm komutları proje kökünde çalıştırın. Sanal ortam aktivasyonu gerekmez. Aşağıdaki kısa değişken, aynı terminalde kullanılacak Python yorumlayıcısını seçer:
-
-```powershell
-$python = ".\.venv\Scripts\python.exe"
-& $python -m unittest discover -s tests -v
-& $python -m detection.run_detection --help
-```
-
-Mevcut ortamda 19/19 unit test başarılıdır. Kurulum farklı bir işletim sisteminde veya paket sürümünde ayrıca doğrulanmalıdır.
-
-## Hızlı çalıştırma
+### Hızlı çalıştırma
 
 Önce yalnızca bir development videosunda 10 örnek kare ile kontrol edin:
 
@@ -73,7 +168,7 @@ Tek video üzerinde blind detection (ground truth gerekmez):
 
 Kendi videonuzu denemek için `--input` yolunu değiştirin. İsteğe bağlı `--save-masks` örneklenen karelerin FFV1 maskesini kaydeder. `detect` komutu ground truth olmadan F1 hesaplamaz. Örnek heatmap, overlay ve predicted mask görüntüleri sonuç dizininde bulunur.
 
-## Deneyleri yeniden üretme (isteğe bağlı)
+### Deneyleri yeniden üretme (isteğe bağlı)
 
 Mevcut sonuçları ezmemek için yeni çıktı dizinleri kullanın. Aşağıdaki uzun deneyleri yalnızca gerekli ise çalıştırın.
 
@@ -86,7 +181,7 @@ Mevcut sonuçları ezmemek için yeni çıktı dizinleri kullanın. Aşağıdaki
 
 Yukarıdaki test ve ablation komutları kayıtlı final eşikleri kullanır; yeni kalibrasyonu değerlendirmek isterseniz eşik yolunu `detection_results/repro_calibration/thresholds.json` olarak değiştirin. Kalibrasyon 13 eşik adayı arasından pooled F1 en yüksek olanı seçer; eşitlikte düşük FPR, ardından yüksek eşik tercih edilir. Test verisi eşik seçiminde kullanılmaz. Ablation sekiz konfigürasyonda toplam 240 video işlemi yapar; çok uzun sürebilir. Inference uzun kenarı en fazla 720 piksele indirir, skorlar native boyuta geri ölçeklenerek değerlendirilir. Stride 5 her beşinci kareyi işler; farklı FPS değerlerinde zaman aralığı değişir.
 
-## Final sonuçları
+### Final sonuçları
 
 15 test seti, original ve manipulated girişler birlikte. Micro metrikler tüm piksel confusion count'larını birleştirir; macro metrikler her video setine eşit ağırlık verir (orijinal ve manipüle confusion count'ları önce set bazında birleştirilir; tanımsız oranlar sıfır kabul edilir).
 
@@ -117,7 +212,7 @@ ASTFD, micro ve macro F1 bakımından en yüksek sonucu almıştır. ELA'ya gör
 
 Text-aware scoring ve region completion birlikte en büyük macro katkıyı verir. Quietness bileşeni hem micro hem macro F1'i artırmıştır. Diğer bileşenlerin katkıları küçük veya karışıktır. Test sonuçları kullanılarak model veya eşikler değiştirilmemiştir.
 
-## Hazır sonuçları inceleme ve grafik üretme
+### Hazır sonuçları inceleme ve grafik üretme
 
 ```powershell
 & $python scripts/analyze_final_results.py
@@ -136,26 +231,8 @@ Text-aware scoring ve region completion birlikte en büyük macro katkıyı veri
 
 ![Micro and macro F1](detection_results/figures/02_micro_vs_macro.png)
 
-## Proje yapısı
 
-```text
-digital-img-phase2/
-  originals/           Orijinal videolar (LFS)
-  manipulated/         Manipüle videolar (LFS)
-  masks/               Ground-truth maskeler (LFS)
-  comparisons/         Dataset karşılaştırmaları
-  detection/           Features, ASTFD, engine, CLI, metrics
-  scripts/             Dataset üretimi ve analiz araçları
-  tests/               19 otomatik test
-  docs/                Teknik belgeler ve splits.json
-  detection_results/   Seçili deney çıktıları ve grafikler
-  requirements.txt
-  README.md
-```
-
-`detection/proposed.py` final V5 implementasyonudur; önceki sürümler geliştirme geçmişidir. `scripts/pipeline.py` eski dataset üretim iş akışına aittir; mevcut videoları yeniden üretmek için çalıştırılması gerekmez. Tüm eski deneylerin büyük görsel çıktıları repository'de bulunmayabilir.
-
-## Sınırlamalar
+### Sınırlamalar (klasik ASTFD V5)
 
 - Güçlü doğal kenarlar, yazılar ve aydınlatmalar false positive üretebilir.
 - Region completion fazla geniş maske oluşturabilir; düz iç bölgeler kaçırılabilir.
@@ -163,6 +240,9 @@ digital-img-phase2/
 - Ekran koordinatlarındaki quietness iyi hareket takibi yapılan forgery'lerde zayıf kalabilir.
 - Maskelerin panel veya karakter bazında anotasyonu ve kaynak çeşitliliği sonuçları etkiler.
 - Validation F1 %46.89 iken test micro F1 %12.19'dur; genelleme sınırlıdır.
+
+
+</details>
 
 ## Literatür
 
