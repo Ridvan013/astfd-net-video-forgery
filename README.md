@@ -4,6 +4,8 @@ Dijital Görüntü İşleme · Proje 2
 
 **ASTFD-Net**, videolardaki tabela, reklam panosu ve yazı manipülasyonlarını piksel düzeyinde lokalize eden ve videonun sahte olup olmadığına karar veren çift akışlı bir derin öğrenme modelidir. ImageNet ile ön-eğitilmiş bir ResNet-34 RGB kareyi, ikinci bir kodlayıcı ise beş adli (forensic) haritayı işler; öğrenilen bir kapı (gated fusion) iki akışı U-Net kod çözücünün her ölçeğinde birleştirir.
 
+> **Sunum yapacaksan:** [SUNUM_REHBERI.md](SUNUM_REHBERI.md) adım adım neyi, hangi dosyadan, nasıl sunacağını anlatır. Sonuç videoları: [report/videos/](report/videos/).
+
 ## Sonuçlar
 
 15 test videosu (orijinal + manipüle akış birlikte). Hiçbir test sahnesi eğitimde görülmemiştir; karar eşiği sabit 0.5'tir.
@@ -57,6 +59,8 @@ Aşağıdaki yollar, amacına göre nereden başlaman gerektiğini gösterir. İ
 | Tam rapor | [report/main.pdf](report/main.pdf) | Problem, veri, model mimarisi, deney protokolü, ana sonuçlar, ablation, video düzeyi tespit, nitel örnekler, sınırlamalar |
 | Sunum | [report/ASTFD-Net_Sunum.pptx](report/ASTFD-Net_Sunum.pptx) | Türkçe sunum (GitHub'da "View raw" ile indirilir) |
 | Savunma notları | [report/SAVUNMA_NOTLARI.md](report/SAVUNMA_NOTLARI.md) | 1 dakikalık özet, ezberlenecek sayılar, terimlerin sade anlatımı, beklenen sorular ve cevapları, kısıtlar |
+| Sunum rehberi | [SUNUM_REHBERI.md](SUNUM_REHBERI.md) | Sayfa sayfa: hangi dosya açılır, ne söylenir, hoca sorarsa cevap |
+| Sonuç videoları | [report/videos/](report/videos/) | `video19_sonuc.mp4`, `video17_sonuc.mp4`: 6 panelli sonuç videoları (üst: orijinal, girdi, gerçek maske; alt: klasik V5, ASTFD-Net, olasılık haritası) |
 | Grafikler | [report/figures/](report/figures/) | `f1_comparison.png` tüm yöntemlerin F1'i · `per_video_f1.png` video başına F1 · `ablation.png` varyant karşılaştırması · `training_loss.png` eğitim kaybı · `qualitative_*.jpg` örnek kareler |
 | Ham sayılar | [report/numbers.json](report/numbers.json) | Rapordaki her sayının makinece okunur hali (piksel ve video düzeyi) |
 
