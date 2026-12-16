@@ -79,7 +79,7 @@ Videoda 6 panel var:
 
 **Söyle:** Daha zor bir örnek: gece sahnesi ve kamera hareket ediyor. Klasik yöntem yanlış tabelayı işaretliyor; ASTFD-Net değiştirilen tabelayı her karede takip ediyor (F1 **%96,9**).
 
-**Hoca "başka video" derse:** Diğer örnek kareler `report/figures/qualitative_*.jpg` dosyalarında (dosya adındaki sayı video numarası). Başarısız örnek de göster: `qualitative_5.jpg` (çok doğal yapılmış bir değişiklik, iki yöntem de bulamıyor). Dürüst olmak artı puan.
+**Hoca "başka video" derse:** 25 videonun hepsinin sonuç videosu `report/videos/tum_videolar/` klasöründe (`<video numarası>_sonuc.mp4`, ör. `20_sonuc.mp4`). Bunlar tek modelle (gated fusion, 5 katlı çapraz doğrulama) üretildi; video içindeki kare F1 değerleri rapordaki 4 model ortalamasından biraz farklı olabilir. Ayrıca Diğer örnek kareler `report/figures/qualitative_*.jpg` dosyalarında (dosya adındaki sayı video numarası). Başarısız örnek de göster: `qualitative_5.jpg` (çok doğal yapılmış bir değişiklik, iki yöntem de bulamıyor). Dürüst olmak artı puan.
 
 ---
 
@@ -112,7 +112,7 @@ Videoda 6 panel var:
 | Sonuç tablosu ve repo rehberi | `README.md` |
 | Tam rapor | `report/main.pdf` |
 | Ezber sayılar, beklenen sorular | `report/SAVUNMA_NOTLARI.md` |
-| Sonuç videoları | `report/videos/` |
+| Sonuç videoları | `report/videos/` (sunumdaki 2 video), `report/videos/tum_videolar/` (25 videonun hepsi) |
 | Grafikler ve örnek kareler | `report/figures/` |
 | Derin model kodu | `deep/` (`model.py` model, `train.py` eğitim) |
 | Adli iz kodu ve klasik yöntem | `detection/` |
